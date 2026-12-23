@@ -131,7 +131,7 @@ body{
 }
 .admin .upload-btn{display:block;}
 
-/* ============ 爱心 Logo 页 ============ */
+/* ============ 爱心图片页 ============ */
 .heart-page{gap:16px;}
 .heart-title{
   font-size:19px;font-weight:800;letter-spacing:2px;margin:0;
@@ -141,11 +141,18 @@ body{
   position:relative;width:100%;max-width:320px;
   aspect-ratio:1 / 1;margin:0 auto;
   display:flex;align-items:center;justify-content:center;
+  border-radius:50%;
+  background:radial-gradient(circle at 50% 48%, rgba(255,227,234,.72) 0%, rgba(255,244,240,.35) 48%, rgba(255,255,255,0) 72%);
 }
 .love-logo{
-  width:100%;height:100%;overflow:visible;
+  width:100%;height:100%;object-fit:contain;
+  display:block;
+  mix-blend-mode:multiply;
   animation:logoPop .9s cubic-bezier(.34,1.56,.64,1) both, logoBreath 4.5s 1s ease-in-out infinite;
-  filter:drop-shadow(0 14px 30px rgba(247,178,192,.30));
+}
+.love-fallback{
+  display:none;font-size:96px;line-height:1;
+  animation:logoPop .9s cubic-bezier(.34,1.56,.64,1) both, logoBreath 4.5s 1s ease-in-out infinite;
 }
 @keyframes logoPop{
   from{opacity:0;transform:scale(.82);}
@@ -265,44 +272,12 @@ body{
     </div>
   </section>
 
-  <!-- 爱心 Logo 页 -->
+  <!-- 爱心图片页 -->
   <section class="page heart-page" id="heartPage">
     <h2 class="heart-title">谢谢你的每一次驻足</h2>
     <div class="heart-stage" id="heartStage">
-      <svg class="love-logo" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="心形中的猫与狗">
-        <defs>
-          <linearGradient id="hg" x1="15%" y1="0%" x2="85%" y2="100%">
-            <stop offset="0%" stop-color="#FFB3C6"/>
-            <stop offset="50%" stop-color="#FFC8A2"/>
-            <stop offset="100%" stop-color="#FFD9A0"/>
-          </linearGradient>
-        </defs>
-
-        <!-- 心形主体 -->
-        <path d="M120 205
-                 C120 205 42 150 42 96
-                 C42 62 68 42 92 42
-                 C108 42 120 54 120 66
-                 C120 54 132 42 148 42
-                 C172 42 198 62 198 96
-                 C198 150 120 205 120 205 Z"
-              fill="url(#hg)"/>
-
-        <!-- 猫耳：左上，尖 -->
-        <path d="M74 56 L52 12 L104 46 Z" fill="url(#hg)"/>
-
-        <!-- 狗耳：右上，垂 -->
-        <path d="M150 52 C186 38 206 70 198 112 C190 88 174 64 152 60 Z" fill="url(#hg)"/>
-
-        <!-- 中央爪印（白色镂空感） -->
-        <g fill="#FFFFFF" opacity="0.96">
-          <ellipse cx="120" cy="138" rx="24" ry="17"/>
-          <ellipse cx="92"  cy="112" rx="10" ry="13" transform="rotate(-22 92 112)"/>
-          <ellipse cx="110" cy="100" rx="10" ry="13"/>
-          <ellipse cx="130" cy="100" rx="10" ry="13"/>
-          <ellipse cx="148" cy="112" rx="10" ry="13" transform="rotate(22 148 112)"/>
-        </g>
-      </svg>
+      <img class="love-logo" id="loveLogoImg" alt="毛绒爱心爪印" src="heart-logo.jpg">
+      <div class="love-fallback" id="loveFallback">💗</div>
     </div>
     <p class="heart-text">它们被看见、被记住、被领回家，<br>都是因为有你这样的邻居。</p>
   </section>
@@ -556,7 +531,42 @@ function applyAllPhotos(){
 }
 
 /* ==================================================================
-   六、图片压缩
+   六、爱心 Logo 图片自动识别后缀
+   ================================================================== */
+function initHeartLogo(){
+  const img = document.getElementById('loveLogoImg');
+  const fallback = document.getElementById('loveFallback');
+  if(!img) return;
+
+  const candidates = [
+    'heart-logo.jpg',
+    'heart-logo.jpeg',
+    'heart-logo.png',
+    'heart-logo.webp',
+    'heart-logo.JPG',
+    'heart-logo.PNG'
+  ];
+  let idx = 0;
+
+  const tryNext = () => {
+    if(idx >= candidates.length){
+      img.style.display = 'none';
+      if(fallback) fallback.style.display = 'block';
+      return;
+    }
+    img.src = candidates[idx++];
+  };
+
+  img.onload = () => {
+    img.style.display = 'block';
+    if(fallback) fallback.style.display = 'none';
+  };
+  img.onerror = tryNext;
+  tryNext();
+}
+
+/* ==================================================================
+   七、图片压缩
    ================================================================== */
 function compressImage(file, maxSide = 1080, quality = 0.78){
   return new Promise((resolve, reject)=>{
@@ -585,7 +595,7 @@ function compressImage(file, maxSide = 1080, quality = 0.78){
 }
 
 /* ==================================================================
-   七、管理模式选图
+   八、管理模式选图
    ================================================================== */
 function pickPhoto(key){
   const input = document.createElement('input');
@@ -612,7 +622,7 @@ function pickPhoto(key){
 }
 
 /* ==================================================================
-   八、撒娇气泡
+   九、撒娇气泡
    ================================================================== */
 function showBubble(petId){
   const pet = PETS.find(p => p.id === petId);
@@ -637,7 +647,7 @@ function showBubble(petId){
 }
 
 /* ==================================================================
-   九、轻提示
+   十、轻提示
    ================================================================== */
 let toastTimer = null;
 function toast(msg){
@@ -652,7 +662,7 @@ function toast(msg){
 }
 
 /* ==================================================================
-   十、管理模式
+   十一、管理模式
    ================================================================== */
 function enterAdmin(){
   document.body.classList.add('admin');
@@ -699,7 +709,7 @@ function askPassword(){
 }
 
 /* ==================================================================
-   十一、事件绑定
+   十二、事件绑定
    ================================================================== */
 function bindEvents(){
   app.addEventListener('click', e=>{
@@ -746,12 +756,13 @@ function bindEvents(){
 }
 
 /* ==================================================================
-   十二、初始化
+   十三、初始化
    ================================================================== */
 async function init(){
   try{
     buildAllPages();
     bindEvents();
+    initHeartLogo();
 
     /* 先渲染仓库照片，不依赖本地存储 */
     applyAllPhotos();
