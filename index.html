@@ -552,14 +552,18 @@ function buildAllPages(){
   });
 }
 
-function applyPhoto(key){
+function applyPhoto(key, fallbackFile){
   const box = document.querySelector(`.photo-box[data-key="${key}"]`);
   if(!box) return;
   const img = box.querySelector('img');
-  const src = photos[key];
+  const src = photos[key] || fallbackFile || '';
   if(src){
     img.src = src;
     box.classList.add('has-photo');
+    img.onerror = () => {
+      img.removeAttribute('src');
+      box.classList.remove('has-photo');
+    };
   }else{
     img.removeAttribute('src');
     box.classList.remove('has-photo');
@@ -568,11 +572,11 @@ function applyPhoto(key){
 
 function applyAllPhotos(){
   PETS.forEach(pet=>{
-    applyPhoto(pet.id + '-before');
-    applyPhoto(pet.id + '-after');
+    applyPhoto(pet.id + '-before', pet.imgBefore);
+    applyPhoto(pet.id + '-after',  pet.imgAfter);
   });
 }
-
+  
 function compressImage(file, maxSide = 1080, quality = 0.78){
   return new Promise((resolve, reject)=>{
     const reader = new FileReader();
