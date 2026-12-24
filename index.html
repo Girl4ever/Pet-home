@@ -100,9 +100,9 @@ body{
 }
 .photo-box img{
   position:absolute;inset:0;width:100%;height:100%;
-  object-fit:cover;display:none;
+  object-fit:cover;opacity:0;transition:opacity .35s ease;
 }
-.photo-box.has-photo img{display:block;}
+.photo-box.has-photo img{opacity:1;}
 .photo-empty{display:flex;flex-direction:column;align-items:center;gap:8px;color:#CDB8B5;pointer-events:none;}
 .photo-box.has-photo .photo-empty{display:none;}
 .pe-emoji{font-size:42px;animation:bob 3.2s ease-in-out infinite;filter:drop-shadow(0 6px 14px rgba(200,160,160,.18));}
@@ -428,7 +428,7 @@ const PETS = [
 ];
 
 /* ==================================================================
-   二、本地存储（管理模式换图 / 换音乐）
+   二、本地存储
    ================================================================== */
 const Store = {
   db:null,
@@ -549,7 +549,7 @@ function buildPetPage(pet, stage){
            data-key="${pet.id}-${stage}"
            data-pet="${pet.id}"
            data-stage="${stage}">
-        <img alt="${pet.name}${isBefore ? '领养前' : '领养后'}的照片" loading="lazy" decoding="async">
+        <img alt="${pet.name}${isBefore ? '领养前' : '领养后'}的照片">
         <div class="photo-empty">
           <div class="pe-emoji">${pet.emoji}</div>
           <div class="pe-text">照片准备中…</div>
@@ -574,15 +574,17 @@ function buildAllPages(){
 }
 
 /* ==================================================================
-   五、照片懒加载 + 多后缀回退
+   五、照片懒加载 + 本地失败自动回退仓库
    ================================================================== */
 function getPhotoCandidates(pet, stage){
   const key = pet.id + '-' + stage;
-  if(photos[key]) return [photos[key]];
-
-  const base = stage === 'before' ? pet.imgBefore : pet.imgAfter;
   const list = [];
   const add = p => { if(p && !list.includes(p)) list.push(p); };
+
+  /* 先放本机管理模式下换的图，失败会自动继续试仓库图 */
+  if(photos[key]) add(photos[key]);
+
+  const base = stage === 'before' ? pet.imgBefore : pet.imgAfter;
   const exts = ['.jpg', '.jpeg', '.png', '.JPG', '.JPEG', '.PNG', '.webp', '.WEBP'];
 
   if(base){
@@ -609,30 +611,35 @@ function getPhotoCandidates(pet, stage){
 
 function loadPhotoForBox(box){
   if(!box) return;
-  if(box.dataset.loaded === '1') return;
+  if(box.dataset.loaded === '1' || box.dataset.loading === '1') return;
+
+  box.dataset.loading = '1';
 
   const key = box.dataset.key;
   const petId = box.dataset.pet;
   const stage = box.dataset.stage;
   const pet = PETS.find(p => p.id === petId);
-  if(!pet) return;
+  if(!pet){ box.dataset.loading = ''; return; }
 
   const img = box.querySelector('img');
   const candidates = getPhotoCandidates(pet, stage);
   let idx = 0;
 
+  const finishFail = () => {
+    box.dataset.loaded = '1';
+    box.dataset.loading = '';
+    img.removeAttribute('src');
+    box.classList.remove('has-photo');
+  };
+
   const tryNext = () => {
-    if(idx >= candidates.length){
-      box.dataset.loaded = '1';
-      img.removeAttribute('src');
-      box.classList.remove('has-photo');
-      return;
-    }
+    if(idx >= candidates.length){ finishFail(); return; }
 
     const src = candidates[idx++];
     img.onload = () => {
       box.classList.add('has-photo');
       box.dataset.loaded = '1';
+      box.dataset.loading = '';
       img.onload = null;
       img.onerror = null;
     };
@@ -652,20 +659,26 @@ function applyLocalPhoto(key){
   if(!src) return;
 
   const img = box.querySelector('img');
+  box.dataset.loading = '1';
   box.dataset.loaded = '';
+
   img.onload = () => {
     box.classList.add('has-photo');
     box.dataset.loaded = '1';
+    box.dataset.loading = '';
     img.onload = null;
     img.onerror = null;
   };
   img.onerror = () => {
-    box.classList.remove('has-photo');
+    box.dataset.loading = '';
+    box.dataset.loaded = '';
+    loadPhotoForBox(box);
   };
   img.src = src;
   if(img.complete && img.naturalWidth > 0){
     box.classList.add('has-photo');
     box.dataset.loaded = '1';
+    box.dataset.loading = '';
   }
 }
 
@@ -684,9 +697,14 @@ function initPhotoObserver(){
         photoObserver.unobserve(en.target);
       }
     });
-  }, { root: app, rootMargin: '600px 0px' });
+  }, { root: app, rootMargin: '1000px 0px' });
 
   boxes.forEach(box => photoObserver.observe(box));
+
+  /* 主动加载前几张，避免个别手机观察器不触发 */
+  boxes.forEach((box, i)=>{
+    if(i < 6) loadPhotoForBox(box);
+  });
 }
 
 /* ==================================================================
@@ -766,16 +784,12 @@ function tryNextRepoMusic(){
 
 function tryPlayMusic(){
   if(musicFailed && !usingLocalMusic){
-    toast('把 bgm.mp3 上传到仓库根目录，或长按标题进管理换音乐～');
+    toast('把转换好的 bgm.mp3 上传到仓库根目录，或长按标题进管理换音乐～');
     return;
   }
   if(!bgmAudio.src){
-    if(musicReady || !musicFailed) {
-      wantsPlay = true;
-      tryNextRepoMusic();
-    } else {
-      toast('把 bgm.mp3 上传到仓库根目录，或长按标题进管理换音乐～');
-    }
+    wantsPlay = true;
+    tryNextRepoMusic();
     return;
   }
   wantsPlay = true;
@@ -870,7 +884,10 @@ function initMusic(){
     updateMusicUI();
   });
 
-  /* 先看本机是否保存过管理换音乐 */
+  /* 立即尝试加载仓库音乐，不被本地存储阻塞 */
+  tryNextRepoMusic();
+
+  /* 再异步检查本机管理模式下保存的音乐，有则优先 */
   Store.init().then(async ()=>{
     const saved = await Store.getRaw('__bgm__');
     if(saved){
@@ -882,12 +899,8 @@ function initMusic(){
       bgmAudio.src = musicBlobUrl;
       bgmAudio.load();
       if(wantsPlay) bgmAudio.play().catch(()=>{});
-    }else{
-      tryNextRepoMusic();
     }
-  }).catch(()=>{
-    tryNextRepoMusic();
-  });
+  }).catch(()=>{});
 
   updateMusicUI();
 }
@@ -1110,7 +1123,7 @@ async function init(){
     initMusic();
     initPhotoObserver();
 
-    /* 异步读取本地换图，有则覆盖仓库图 */
+    /* 异步读取本地换图，有则覆盖 */
     Store.init().then(()=> Store.getAll()).then(data=>{
       if(data && Object.keys(data).length > 0){
         photos = data;
