@@ -52,7 +52,7 @@ body{
 .stat span{font-size:11.5px;color:#B0A09D;letter-spacing:1px;}
 .divider{width:1px;height:30px;background:linear-gradient(180deg,transparent,#F1D9DA,transparent);}
 .cover-desc{font-size:14px;line-height:2;color:#8E7E7B;margin:0 0 8px;}
-.cover-desc2{font-size:13px;color:#B3A3A0;margin:0 0 18px;}
+.cover-desc2{font-size:13px;color:#B3A3A0;margin:0 0 22px;}
 .start-btn{
   border:none;cursor:pointer;
   background:linear-gradient(135deg,#FFD9E2,#FFC9A8);
@@ -100,7 +100,7 @@ body{
 }
 .photo-box img{
   position:absolute;inset:0;width:100%;height:100%;
-  object-fit:cover;opacity:0;transition:opacity .35s ease;
+  object-fit:cover;opacity:0;transition:opacity .25s ease;
 }
 .photo-box.has-photo img{opacity:1;}
 .photo-empty{display:flex;flex-direction:column;align-items:center;gap:8px;color:#CDB8B5;pointer-events:none;}
@@ -332,7 +332,7 @@ body{
 <!-- 背景音乐 -->
 <audio id="bgmAudio" loop playsinline preload="auto"></audio>
 
-<!-- 悬浮音乐按钮：点击可开启/关闭 -->
+<!-- 悬浮音乐按钮 -->
 <button class="music-btn" id="musicBtn" type="button" aria-label="开关背景音乐">
   <span class="music-note" id="musicNote">♪</span>
 </button>
@@ -400,7 +400,7 @@ const PETS = [
     before:'2026年5月1日，在小区西门发现，几个小时无人认领。',
     after:'2026年6月19日被领养 · 星星领养人（二胎）',
     imgBefore:'pf-before.jpg', imgAfter:'pf-after.jpg',
-    say:'我有家啦，还有一个姐姐，我们睡同一个窝哦。' },
+    say:'我有家啦，还有一个哥哥，我们睡同一个窝哦。' },
 
   { id:'tt',  name:'团团',   emoji:'🐱', breed:'橘猫',         age:'2月龄',
     before:'2026年5月31日救于蠡湖大桥外侧，放归后投喂，又被带回小区。',
@@ -428,7 +428,7 @@ const PETS = [
 ];
 
 /* ==================================================================
-   二、本地存储
+   二、本地存储（管理模式换图 / 换音乐）
    ================================================================== */
 const Store = {
   db:null,
@@ -522,7 +522,6 @@ const Store = {
 const app = document.getElementById('app');
 let photos = {};
 const PASS_CODE = '112,101,116,50,48,50,54'; // pet2026
-let photoObserver = null;
 
 /* ==================================================================
    四、构建页面
@@ -549,7 +548,7 @@ function buildPetPage(pet, stage){
            data-key="${pet.id}-${stage}"
            data-pet="${pet.id}"
            data-stage="${stage}">
-        <img alt="${pet.name}${isBefore ? '领养前' : '领养后'}的照片">
+        <img alt="${pet.name}${isBefore ? '领养前' : '领养后'}的照片" decoding="async">
         <div class="photo-empty">
           <div class="pe-emoji">${pet.emoji}</div>
           <div class="pe-text">照片准备中…</div>
@@ -574,18 +573,17 @@ function buildAllPages(){
 }
 
 /* ==================================================================
-   五、照片懒加载 + 本地失败自动回退仓库
+   五、照片：打开即全部并发加载，只用英文文件名
    ================================================================== */
 function getPhotoCandidates(pet, stage){
   const key = pet.id + '-' + stage;
   const list = [];
   const add = p => { if(p && !list.includes(p)) list.push(p); };
 
-  /* 先放本机管理模式下换的图，失败会自动继续试仓库图 */
   if(photos[key]) add(photos[key]);
 
   const base = stage === 'before' ? pet.imgBefore : pet.imgAfter;
-  const exts = ['.jpg', '.jpeg', '.png', '.JPG', '.JPEG', '.PNG', '.webp', '.WEBP'];
+  const exts = ['.jpg', '.jpeg', '.png', '.webp', '.JPG', '.JPEG', '.PNG', '.WEBP'];
 
   if(base){
     add(base);
@@ -595,15 +593,11 @@ function getPhotoCandidates(pet, stage){
     exts.forEach(e => add(`${pet.id}-${stage}${e}`));
   }
 
-  const cnStage = stage === 'before' ? '领养前' : '领养后';
-  exts.forEach(e=>{
-    add(`${pet.name}-${stage}${e}`);
-    add(`${pet.name}-${cnStage}${e}`);
-  });
-
   const initial = [...list];
   initial.forEach(p=>{
-    if(!p.startsWith('data:')) add('photos/' + p);
+    if(!p.startsWith('data:') && !p.startsWith('blob:') && !p.startsWith('http')){
+      add('photos/' + p);
+    }
   });
 
   return list;
@@ -615,7 +609,6 @@ function loadPhotoForBox(box){
 
   box.dataset.loading = '1';
 
-  const key = box.dataset.key;
   const petId = box.dataset.pet;
   const stage = box.dataset.stage;
   const pet = PETS.find(p => p.id === petId);
@@ -647,9 +640,23 @@ function loadPhotoForBox(box){
       tryNext();
     };
     img.src = src;
+
+    if(img.complete && img.naturalWidth > 0){
+      box.classList.add('has-photo');
+      box.dataset.loaded = '1';
+      box.dataset.loading = '';
+      img.onload = null;
+      img.onerror = null;
+    }
   };
 
   tryNext();
+}
+
+function loadAllPhotosImmediately(){
+  document.querySelectorAll('.photo-box').forEach(box=>{
+    loadPhotoForBox(box);
+  });
 }
 
 function applyLocalPhoto(key){
@@ -675,36 +682,12 @@ function applyLocalPhoto(key){
     loadPhotoForBox(box);
   };
   img.src = src;
+
   if(img.complete && img.naturalWidth > 0){
     box.classList.add('has-photo');
     box.dataset.loaded = '1';
     box.dataset.loading = '';
   }
-}
-
-function initPhotoObserver(){
-  const boxes = document.querySelectorAll('.photo-box');
-
-  if(!('IntersectionObserver' in window)){
-    boxes.forEach(loadPhotoForBox);
-    return;
-  }
-
-  photoObserver = new IntersectionObserver(entries=>{
-    entries.forEach(en=>{
-      if(en.isIntersecting){
-        loadPhotoForBox(en.target);
-        photoObserver.unobserve(en.target);
-      }
-    });
-  }, { root: app, rootMargin: '1000px 0px' });
-
-  boxes.forEach(box => photoObserver.observe(box));
-
-  /* 主动加载前几张，避免个别手机观察器不触发 */
-  boxes.forEach((box, i)=>{
-    if(i < 6) loadPhotoForBox(box);
-  });
 }
 
 /* ==================================================================
@@ -721,7 +704,9 @@ function initHeartLogo(){
     'heart-logo.png',
     'heart-logo.webp',
     'heart-logo.JPG',
-    'heart-logo.PNG'
+    'heart-logo.PNG',
+    'photos/heart-logo.jpg',
+    'photos/heart-logo.png'
   ];
   let idx = 0;
 
@@ -743,13 +728,24 @@ function initHeartLogo(){
 }
 
 /* ==================================================================
-   七、背景音乐（可开关）
+   七、背景音乐（可开关，上滑或点开始均播放）
    ================================================================== */
 const bgmAudio = document.getElementById('bgmAudio');
 const musicBtn = document.getElementById('musicBtn');
 const musicNote = document.getElementById('musicNote');
+let musicTriggeredByScroll = false;
 
-const REPO_MUSIC_CANDIDATES = ['bgm.mp3', 'bgm.m4a', 'bgm.ogg', 'bgm.wav', 'bgm.MP3', 'bgm.M4A'];
+const REPO_MUSIC_CANDIDATES = [
+  'bgm.mp3',
+  'bgm.m4a',
+  'bgm.ogg',
+  'bgm.wav',
+  'music.mp3',
+  'music/bgm.mp3',
+  'audio/bgm.mp3',
+  'bgm.MP3',
+  'bgm.M4A'
+];
 
 let musicIdx = 0;
 let musicFailed = false;
@@ -784,7 +780,7 @@ function tryNextRepoMusic(){
 
 function tryPlayMusic(){
   if(musicFailed && !usingLocalMusic){
-    toast('把转换好的 bgm.mp3 上传到仓库根目录，或长按标题进管理换音乐～');
+    toast('把 mp3 改名为 bgm.mp3 上传到仓库根目录，或长按标题进管理换音乐～');
     return;
   }
   if(!bgmAudio.src){
@@ -884,10 +880,10 @@ function initMusic(){
     updateMusicUI();
   });
 
-  /* 立即尝试加载仓库音乐，不被本地存储阻塞 */
+  /* 立即开始探测仓库音乐 */
   tryNextRepoMusic();
 
-  /* 再异步检查本机管理模式下保存的音乐，有则优先 */
+  /* 本机管理模式换的音乐优先 */
   Store.init().then(async ()=>{
     const saved = await Store.getRaw('__bgm__');
     if(saved){
@@ -903,6 +899,14 @@ function initMusic(){
   }).catch(()=>{});
 
   updateMusicUI();
+}
+
+function handleMusicScroll(){
+  if(musicTriggeredByScroll) return;
+  if(app.scrollTop > 20){
+    musicTriggeredByScroll = true;
+    tryPlayMusic();
+  }
 }
 
 /* ==================================================================
@@ -1091,6 +1095,12 @@ function bindEvents(){
     });
   }
 
+  /* 上滑播放音乐 */
+  app.addEventListener('scroll', handleMusicScroll, { passive: true });
+  app.addEventListener('touchmove', ()=>{
+    if(app.scrollTop > 5) handleMusicScroll();
+  }, { passive: true });
+
   const titleEl = document.getElementById('coverTitle');
   let lpTimer = null;
   const startLP = ()=>{
@@ -1121,9 +1131,11 @@ async function init(){
     bindEvents();
     initHeartLogo();
     initMusic();
-    initPhotoObserver();
 
-    /* 异步读取本地换图，有则覆盖 */
+    /* 打开即全部并发加载所有照片 */
+    loadAllPhotosImmediately();
+
+    /* 异步读取本机管理模式下换的图，有则覆盖 */
     Store.init().then(()=> Store.getAll()).then(data=>{
       if(data && Object.keys(data).length > 0){
         photos = data;
