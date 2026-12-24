@@ -52,7 +52,7 @@ body{
 .stat span{font-size:11.5px;color:#B0A09D;letter-spacing:1px;}
 .divider{width:1px;height:30px;background:linear-gradient(180deg,transparent,#F1D9DA,transparent);}
 .cover-desc{font-size:14px;line-height:2;color:#8E7E7B;margin:0 0 8px;}
-.cover-desc2{font-size:13px;color:#B3A3A0;margin:0 0 22px;}
+.cover-desc2{font-size:13px;color:#B3A3A0;margin:0 0 18px;}
 .start-btn{
   border:none;cursor:pointer;
   background:linear-gradient(135deg,#FFD9E2,#FFC9A8);
@@ -207,19 +207,50 @@ body{
 .bubble-sign{font-size:12px;color:#C3AFAC;margin-top:12px;letter-spacing:1px;}
 .bubble-tip{font-size:12px;color:rgba(255,255,255,.9);letter-spacing:2px;}
 
+/* ============ 悬浮音乐按钮 ============ */
+.music-btn{
+  position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));
+  z-index:700;
+  width:46px;height:46px;border-radius:50%;
+  border:none;cursor:pointer;
+  background:rgba(255,255,255,.88);
+  backdrop-filter:blur(10px);
+  box-shadow:0 8px 24px rgba(220,160,170,.32), inset 0 0 0 1.5px rgba(255,255,255,.9);
+  display:grid;place-items:center;
+  font-size:20px;color:#B8A6A3;
+  transition:transform .2s ease, background .25s ease, color .25s ease;
+}
+.music-btn:active{transform:scale(.92);}
+.admin .music-btn{ bottom:calc(76px + env(safe-area-inset-bottom)); }
+.music-btn.playing{
+  background:linear-gradient(135deg,#FFE6EC,#FFE4CF);
+  color:#D46C88;
+}
+.music-btn .music-note{
+  display:inline-block;line-height:1;font-weight:800;
+  transition:transform .3s ease;
+}
+.music-btn.playing .music-note{
+  animation:noteSpin 2.8s linear infinite;
+}
+@keyframes noteSpin{
+  0%{transform:rotate(0);}
+  100%{transform:rotate(360deg);}
+}
+
 /* ============ 管理条 & 密码框 ============ */
 .admin-bar{
   display:none;position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));
   transform:translateX(-50%);z-index:800;
-  background:rgba(255,255,255,.95);border-radius:999px;padding:8px 10px 8px 16px;
-  box-shadow:0 10px 30px rgba(180,140,140,.28);align-items:center;gap:10px;
-  font-size:11.5px;color:#9B8885;letter-spacing:.5px;backdrop-filter:blur(10px);white-space:nowrap;
+  background:rgba(255,255,255,.95);border-radius:999px;padding:6px 8px 6px 12px;
+  box-shadow:0 10px 30px rgba(180,140,140,.28);align-items:center;gap:6px;
+  font-size:11px;color:#9B8885;letter-spacing:.5px;backdrop-filter:blur(10px);white-space:nowrap;
 }
 .admin .admin-bar{display:flex;}
 .admin-bar button{
   border:none;background:linear-gradient(135deg,#FFD9E2,#FFC9A8);
-  color:#fff;font-size:11.5px;padding:6px 14px;border-radius:999px;
-  font-family:inherit;cursor:pointer;font-weight:600;letter-spacing:1px;
+  color:#fff;font-size:11px;padding:6px 11px;border-radius:999px;
+  font-family:inherit;cursor:pointer;font-weight:600;letter-spacing:.5px;
 }
 .pwd-mask{
   position:fixed;inset:0;z-index:1000;background:rgba(91,75,73,.34);backdrop-filter:blur(5px);
@@ -258,7 +289,7 @@ body{
   <section class="page cover" id="cover">
     <div class="cover-inner">
       <div class="cover-paw">🐾</div>
-      <h1 class="cover-title" id="coverTitle">宠宠小分队</h1>
+      <h1 class="cover-title" id="coverTitle">萌宠守护者</h1>
       <p class="cover-sub">2026 · 流浪猫狗领养记</p>
       <div class="cover-stats">
         <div class="stat"><b>13</b><span>只小家伙</span></div>
@@ -276,7 +307,7 @@ body{
   <section class="page heart-page" id="heartPage">
     <h2 class="heart-title">谢谢你的每一次驻足</h2>
     <div class="heart-stage" id="heartStage">
-      <img class="love-logo" id="loveLogoImg" alt="毛绒爱心爪印" src="heart-logo.jpg">
+      <img class="love-logo" id="loveLogoImg" alt="毛绒爱心爪印">
       <div class="love-fallback" id="loveFallback">💗</div>
     </div>
     <p class="heart-text">它们被看见、被记住、被领回家，<br>都是因为有你这样的邻居。</p>
@@ -298,8 +329,17 @@ body{
   </section>
 </div>
 
+<!-- 背景音乐 -->
+<audio id="bgmAudio" loop playsinline preload="auto"></audio>
+
+<!-- 悬浮音乐按钮：点击可开启/关闭 -->
+<button class="music-btn" id="musicBtn" type="button" aria-label="开关背景音乐">
+  <span class="music-note" id="musicNote">♪</span>
+</button>
+
 <div class="admin-bar" id="adminBar">
-  <span>管理模式 · 点照片右上角可换图</span>
+  <span>管理 · 换图/换音乐</span>
+  <button id="changeMusicBtn">🎵 换音乐</button>
   <button id="exitAdmin">退出</button>
 </div>
 
@@ -330,7 +370,7 @@ const PETS = [
     before:'2026年9月11日，躲在车底座下，被带回小区。',
     after:'2026年11月30日被领养 · 通过宠物医院介绍',
     imgBefore:'bn-before.jpg', imgAfter:'bn-after.jpg',
-    say:'以前我躲在车底盘里，现在我躲在你怀里，嘻嘻。' },
+    say:'以前我躲在车底下，现在我躲在你怀里，嘻嘻。' },
 
   { id:'kf',  name:'咖啡',   emoji:'🐶', breed:'棕色雪纳瑞',   age:'3月龄',
     before:'2026年10月29日，出现在42号楼道，无人认领。',
@@ -345,8 +385,8 @@ const PETS = [
     say:'我学会追自己的尾巴啦，转给你看，你笑我就开心。' },
 
   { id:'mt',  name:'馒头',   emoji:'🐱', breed:'长毛银渐层',   age:'成年',
-    before:'2026年4月12日误入捕猫笼，断尾，治疗静养。',
-    after:'2026年10月1日被领养 · 由热心邻居可气头介绍',
+    before:'2026年4月12日进入捕猫笼，断尾被剃毛，经治疗静养。',
+    after:'2026年10月1日被领养 · 热心邻居可气头介绍',
     imgBefore:'mt-before.jpg', imgAfter:'mt-after.jpg',
     say:'我的毛重新长出来啦，软软的，来摸摸我呀～' },
 
@@ -357,54 +397,62 @@ const PETS = [
     say:'我跑得可快了，可是每跑几步，都会回头看看你还在不在。' },
 
   { id:'pf',  name:'泡芙',   emoji:'🐱', breed:'三花猫',       age:'2月龄',
-    before:'2026年5月1日，热心邻居三宝在西门发现，几个小时无人认领。',
+    before:'2026年5月1日，在小区西门发现，几个小时无人认领。',
     after:'2026年6月19日被领养 · 星星领养人（二胎）',
     imgBefore:'pf-before.jpg', imgAfter:'pf-after.jpg',
-    say:'我有家啦，还有一个哥哥，我们睡同一个窝哦。' },
+    say:'我有家啦，还有一个姐姐，我们睡同一个窝哦。' },
 
   { id:'tt',  name:'团团',   emoji:'🐱', breed:'橘猫',         age:'2月龄',
-    before:'2026年5月31日救于蠡湖大桥外侧，放归后，被神秘力量带回小区。',
-    after:'2026年5月31日被领养 · 由热心邻居晴儿介绍',
+    before:'2026年5月31日救于蠡湖大桥外侧，放归后投喂，又被带回小区。',
+    after:'2026年5月31日被领养 · 热心邻居晴儿介绍',
     imgBefore:'tt-before.jpg', imgAfter:'tt-after.jpg',
     say:'我绕了好大一圈，最后发现，最好的地方是你家门口。' },
 
   { id:'hs',  name:'花生',   emoji:'🐱', breed:'狸猫',         age:'3月龄',
-    before:'2026年3月14日由热心邻居羊羊从鼋头渚带回。右腿结痂，检查发现空腔并化脓，治疗静养。',
+    before:'2026年3月14日由热心邻居羊羊从鼋头渚带回。右腿结痂，检查发现空腔并化脓，经治疗静养。',
     after:'2026年5月6日被领养 · 47号热心邻居',
     imgBefore:'hs-before.jpg', imgAfter:'hs-after.jpg',
     say:'我的腿好啦！现在能跳上窗台晒太阳，谢谢你没有放弃我。' },
 
   { id:'xh',  name:'小黑',   emoji:'🐕', breed:'中华田园犬',   age:'5月龄',
     before:'2026年2月1日，出现在小区，无人认领。',
-    after:'2026年2月13日被领养 · 由俊发热心邻居介绍',
+    after:'2026年2月13日被领养 · 俊发热心邻居介绍',
     imgBefore:'xh-before.jpg', imgAfter:'xh-after.jpg',
     say:'我学会等你下班啦，钥匙一响，我就知道是你回来了。' },
 
   { id:'qlh', name:'齐刘海儿', emoji:'🐱', breed:'狸白',       age:'3月龄',
-    before:'广场上的亲人小猫，头顶一撮齐刘海儿，很是乖巧。',
-    after:'2026年1月13日被领养 · 由热心邻居三宝介绍',
+    before:'广场上的亲人小猫，头顶一撮刘海儿很显眼。',
+    after:'2026年1月13日被领养 · 热心邻居三宝介绍',
     imgBefore:'qlh-before.jpg', imgAfter:'qlh-after.jpg',
     say:'我的刘海儿好不好看？以后我只对你一个人撒娇。' }
 ];
 
 /* ==================================================================
-   二、本地照片存储（管理模式换图用）
+   二、本地存储（管理模式换图 / 换音乐）
    ================================================================== */
 const Store = {
-  db:null, lsKey:'petHome_photos_v1',
-  async init(){
-    try{
-      this.db = await new Promise((res,rej)=>{
-        const req = indexedDB.open('petHomeDB', 1);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          if(!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
-        };
-        req.onsuccess = () => res(req.result);
-        req.onerror   = () => rej(req.error);
-      });
-    }catch(e){ this.db = null; }
+  db:null,
+  lsKey:'petHome_photos_v1',
+  _initPromise:null,
+
+  init(){
+    if(this._initPromise) return this._initPromise;
+    this._initPromise = (async ()=>{
+      try{
+        this.db = await new Promise((res,rej)=>{
+          const req = indexedDB.open('petHomeDB', 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if(!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
+          };
+          req.onsuccess = () => res(req.result);
+          req.onerror   = () => rej(req.error);
+        });
+      }catch(e){ this.db = null; }
+    })();
+    return this._initPromise;
   },
+
   async getAll(){
     if(this.db){
       return new Promise(res=>{
@@ -414,7 +462,10 @@ const Store = {
           const cur = tx.objectStore('photos').openCursor();
           cur.onsuccess = e => {
             const c = e.target.result;
-            if(c){ out[c.key] = c.value; c.continue(); }
+            if(c){
+              if(c.key !== '__bgm__') out[c.key] = c.value;
+              c.continue();
+            }
             else res(out);
           };
           cur.onerror = () => res(out);
@@ -424,6 +475,7 @@ const Store = {
     try{ return JSON.parse(localStorage.getItem(this.lsKey) || '{}'); }
     catch(e){ return {}; }
   },
+
   async set(key, value){
     if(this.db){
       await new Promise((res,rej)=>{
@@ -438,6 +490,29 @@ const Store = {
       all[key] = value;
       localStorage.setItem(this.lsKey, JSON.stringify(all));
     }
+  },
+
+  async getRaw(key){
+    if(!this.db) return null;
+    return new Promise(res=>{
+      try{
+        const tx = this.db.transaction('photos','readonly');
+        const req = tx.objectStore('photos').get(key);
+        req.onsuccess = ()=> res(req.result || null);
+        req.onerror = ()=> res(null);
+      }catch(e){ res(null); }
+    });
+  },
+
+  async setRaw(key, value){
+    if(!this.db) throw new Error('IndexedDB not available');
+    await new Promise((res,rej)=>{
+      const tx = this.db.transaction('photos','readwrite');
+      tx.objectStore('photos').put(value, key);
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error);
+    });
   }
 };
 
@@ -447,6 +522,7 @@ const Store = {
 const app = document.getElementById('app');
 let photos = {};
 const PASS_CODE = '112,101,116,50,48,50,54'; // pet2026
+let photoObserver = null;
 
 /* ==================================================================
    四、构建页面
@@ -473,7 +549,7 @@ function buildPetPage(pet, stage){
            data-key="${pet.id}-${stage}"
            data-pet="${pet.id}"
            data-stage="${stage}">
-        <img alt="${pet.name}${isBefore ? '领养前' : '领养后'}的照片">
+        <img alt="${pet.name}${isBefore ? '领养前' : '领养后'}的照片" loading="lazy" decoding="async">
         <div class="photo-empty">
           <div class="pe-emoji">${pet.emoji}</div>
           <div class="pe-text">照片准备中…</div>
@@ -498,40 +574,123 @@ function buildAllPages(){
 }
 
 /* ==================================================================
-   五、照片应用（优先级：本地换图 > 仓库文件 > 占位表情）
+   五、照片懒加载 + 多后缀回退
    ================================================================== */
-function applyPhoto(key, fallbackFile){
-  const box = document.querySelector(`.photo-box[data-key="${key}"]`);
+function getPhotoCandidates(pet, stage){
+  const key = pet.id + '-' + stage;
+  if(photos[key]) return [photos[key]];
+
+  const base = stage === 'before' ? pet.imgBefore : pet.imgAfter;
+  const list = [];
+  const add = p => { if(p && !list.includes(p)) list.push(p); };
+  const exts = ['.jpg', '.jpeg', '.png', '.JPG', '.JPEG', '.PNG', '.webp', '.WEBP'];
+
+  if(base){
+    add(base);
+    const noExt = base.replace(/\.[^.]+$/, '');
+    exts.forEach(e => add(noExt + e));
+  }else{
+    exts.forEach(e => add(`${pet.id}-${stage}${e}`));
+  }
+
+  const cnStage = stage === 'before' ? '领养前' : '领养后';
+  exts.forEach(e=>{
+    add(`${pet.name}-${stage}${e}`);
+    add(`${pet.name}-${cnStage}${e}`);
+  });
+
+  const initial = [...list];
+  initial.forEach(p=>{
+    if(!p.startsWith('data:')) add('photos/' + p);
+  });
+
+  return list;
+}
+
+function loadPhotoForBox(box){
   if(!box) return;
+  if(box.dataset.loaded === '1') return;
+
+  const key = box.dataset.key;
+  const petId = box.dataset.pet;
+  const stage = box.dataset.stage;
+  const pet = PETS.find(p => p.id === petId);
+  if(!pet) return;
+
   const img = box.querySelector('img');
-  const src = photos[key] || fallbackFile || '';
-  if(src){
-    img.onerror = () => {
+  const candidates = getPhotoCandidates(pet, stage);
+  let idx = 0;
+
+  const tryNext = () => {
+    if(idx >= candidates.length){
+      box.dataset.loaded = '1';
       img.removeAttribute('src');
       box.classList.remove('has-photo');
-    };
+      return;
+    }
+
+    const src = candidates[idx++];
     img.onload = () => {
       box.classList.add('has-photo');
+      box.dataset.loaded = '1';
+      img.onload = null;
+      img.onerror = null;
+    };
+    img.onerror = () => {
+      tryNext();
     };
     img.src = src;
-    if(img.complete && img.naturalWidth > 0){
-      box.classList.add('has-photo');
-    }
-  }else{
-    img.removeAttribute('src');
+  };
+
+  tryNext();
+}
+
+function applyLocalPhoto(key){
+  const box = document.querySelector(`.photo-box[data-key="${key}"]`);
+  if(!box) return;
+  const src = photos[key];
+  if(!src) return;
+
+  const img = box.querySelector('img');
+  box.dataset.loaded = '';
+  img.onload = () => {
+    box.classList.add('has-photo');
+    box.dataset.loaded = '1';
+    img.onload = null;
+    img.onerror = null;
+  };
+  img.onerror = () => {
     box.classList.remove('has-photo');
+  };
+  img.src = src;
+  if(img.complete && img.naturalWidth > 0){
+    box.classList.add('has-photo');
+    box.dataset.loaded = '1';
   }
 }
 
-function applyAllPhotos(){
-  PETS.forEach(pet=>{
-    applyPhoto(pet.id + '-before', pet.imgBefore);
-    applyPhoto(pet.id + '-after',  pet.imgAfter);
-  });
+function initPhotoObserver(){
+  const boxes = document.querySelectorAll('.photo-box');
+
+  if(!('IntersectionObserver' in window)){
+    boxes.forEach(loadPhotoForBox);
+    return;
+  }
+
+  photoObserver = new IntersectionObserver(entries=>{
+    entries.forEach(en=>{
+      if(en.isIntersecting){
+        loadPhotoForBox(en.target);
+        photoObserver.unobserve(en.target);
+      }
+    });
+  }, { root: app, rootMargin: '600px 0px' });
+
+  boxes.forEach(box => photoObserver.observe(box));
 }
 
 /* ==================================================================
-   六、爱心 Logo 图片自动识别后缀
+   六、爱心 Logo 图片
    ================================================================== */
 function initHeartLogo(){
   const img = document.getElementById('loveLogoImg');
@@ -566,7 +725,175 @@ function initHeartLogo(){
 }
 
 /* ==================================================================
-   七、图片压缩
+   七、背景音乐（可开关）
+   ================================================================== */
+const bgmAudio = document.getElementById('bgmAudio');
+const musicBtn = document.getElementById('musicBtn');
+const musicNote = document.getElementById('musicNote');
+
+const REPO_MUSIC_CANDIDATES = ['bgm.mp3', 'bgm.m4a', 'bgm.ogg', 'bgm.wav', 'bgm.MP3', 'bgm.M4A'];
+
+let musicIdx = 0;
+let musicFailed = false;
+let usingLocalMusic = false;
+let musicBlobUrl = null;
+let wantsPlay = false;
+let musicReady = false;
+
+function updateMusicUI(){
+  if(!musicBtn || !musicNote) return;
+  const playing = bgmAudio && !bgmAudio.paused && !bgmAudio.ended;
+  musicBtn.classList.toggle('playing', playing);
+  musicNote.textContent = playing ? '♫' : '♪';
+  musicBtn.setAttribute('aria-label', playing ? '关闭背景音乐' : '开启背景音乐');
+}
+
+function tryNextRepoMusic(){
+  if(usingLocalMusic) return;
+  if(musicIdx >= REPO_MUSIC_CANDIDATES.length){
+    musicFailed = true;
+    musicReady = false;
+    updateMusicUI();
+    return;
+  }
+  const cand = REPO_MUSIC_CANDIDATES[musicIdx++];
+  bgmAudio.src = cand;
+  bgmAudio.load();
+  if(wantsPlay){
+    bgmAudio.play().catch(()=>{});
+  }
+}
+
+function tryPlayMusic(){
+  if(musicFailed && !usingLocalMusic){
+    toast('把 bgm.mp3 上传到仓库根目录，或长按标题进管理换音乐～');
+    return;
+  }
+  if(!bgmAudio.src){
+    if(musicReady || !musicFailed) {
+      wantsPlay = true;
+      tryNextRepoMusic();
+    } else {
+      toast('把 bgm.mp3 上传到仓库根目录，或长按标题进管理换音乐～');
+    }
+    return;
+  }
+  wantsPlay = true;
+  bgmAudio.play().catch(()=>{});
+}
+
+function toggleMusic(){
+  if(!bgmAudio.src){
+    tryPlayMusic();
+    return;
+  }
+  if(bgmAudio.paused){
+    tryPlayMusic();
+  }else{
+    wantsPlay = false;
+    bgmAudio.pause();
+    updateMusicUI();
+  }
+}
+
+function pickMusic(){
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'audio/*';
+  input.style.display = 'none';
+  document.body.appendChild(input);
+  setTimeout(()=>{ if(input.parentNode) input.remove(); }, 120000);
+
+  input.onchange = async ()=>{
+    const file = input.files && input.files[0];
+    if(input.parentNode) input.remove();
+    if(!file) return;
+
+    if(file.size > 25 * 1024 * 1024){
+      toast('音频有点大，建议 20MB 以内更流畅～');
+      return;
+    }
+
+    try{
+      if(musicBlobUrl){
+        URL.revokeObjectURL(musicBlobUrl);
+        musicBlobUrl = null;
+      }
+      musicBlobUrl = URL.createObjectURL(file);
+      usingLocalMusic = true;
+      musicFailed = false;
+      musicReady = true;
+
+      bgmAudio.src = musicBlobUrl;
+      bgmAudio.load();
+
+      try{ await Store.setRaw('__bgm__', file); }catch(e){}
+
+      wantsPlay = true;
+      bgmAudio.play().catch(()=>{});
+      toast('本地音乐已切换 🎵（仅本机生效）');
+    }catch(err){
+      toast('这段音频没读成功，换一段试试～');
+    }
+  };
+  input.click();
+}
+
+function initMusic(){
+  if(!bgmAudio || !musicBtn) return;
+
+  bgmAudio.volume = 0.55;
+  bgmAudio.loop = true;
+
+  musicBtn.addEventListener('click', toggleMusic);
+
+  bgmAudio.addEventListener('canplay', ()=>{
+    musicReady = true;
+    musicFailed = false;
+    if(wantsPlay && bgmAudio.paused){
+      bgmAudio.play().catch(()=>{});
+    }
+  });
+
+  bgmAudio.addEventListener('playing', updateMusicUI);
+  bgmAudio.addEventListener('pause', updateMusicUI);
+  bgmAudio.addEventListener('ended', updateMusicUI);
+
+  bgmAudio.addEventListener('error', ()=>{
+    if(usingLocalMusic){
+      usingLocalMusic = false;
+      musicIdx = 0;
+      tryNextRepoMusic();
+    }else{
+      tryNextRepoMusic();
+    }
+    updateMusicUI();
+  });
+
+  /* 先看本机是否保存过管理换音乐 */
+  Store.init().then(async ()=>{
+    const saved = await Store.getRaw('__bgm__');
+    if(saved){
+      if(musicBlobUrl) URL.revokeObjectURL(musicBlobUrl);
+      musicBlobUrl = URL.createObjectURL(saved);
+      usingLocalMusic = true;
+      musicFailed = false;
+      musicReady = true;
+      bgmAudio.src = musicBlobUrl;
+      bgmAudio.load();
+      if(wantsPlay) bgmAudio.play().catch(()=>{});
+    }else{
+      tryNextRepoMusic();
+    }
+  }).catch(()=>{
+    tryNextRepoMusic();
+  });
+
+  updateMusicUI();
+}
+
+/* ==================================================================
+   八、图片压缩
    ================================================================== */
 function compressImage(file, maxSide = 1080, quality = 0.78){
   return new Promise((resolve, reject)=>{
@@ -595,7 +922,7 @@ function compressImage(file, maxSide = 1080, quality = 0.78){
 }
 
 /* ==================================================================
-   八、管理模式选图
+   九、管理模式选图
    ================================================================== */
 function pickPhoto(key){
   const input = document.createElement('input');
@@ -604,15 +931,17 @@ function pickPhoto(key){
   input.style.display = 'none';
   document.body.appendChild(input);
   setTimeout(()=>{ if(input.parentNode) input.remove(); }, 120000);
+
   input.onchange = async ()=>{
     const file = input.files && input.files[0];
     if(input.parentNode) input.remove();
     if(!file) return;
+
     try{
       const dataUrl = await compressImage(file);
       await Store.set(key, dataUrl);
       photos[key] = dataUrl;
-      applyPhoto(key);
+      applyLocalPhoto(key);
       toast('照片已保存 ✨');
     }catch(err){
       toast('这张照片没读成功，换一张试试～');
@@ -622,11 +951,12 @@ function pickPhoto(key){
 }
 
 /* ==================================================================
-   九、撒娇气泡
+   十、撒娇气泡
    ================================================================== */
 function showBubble(petId){
   const pet = PETS.find(p => p.id === petId);
   if(!pet) return;
+
   const mask = document.createElement('div');
   mask.className = 'bubble-mask';
   mask.innerHTML = `
@@ -639,6 +969,7 @@ function showBubble(petId){
   `;
   document.body.appendChild(mask);
   requestAnimationFrame(()=> mask.classList.add('show'));
+
   const close = ()=>{
     mask.classList.remove('show');
     setTimeout(()=> mask.remove(), 260);
@@ -647,22 +978,23 @@ function showBubble(petId){
 }
 
 /* ==================================================================
-   十、轻提示
+   十一、轻提示
    ================================================================== */
 let toastTimer = null;
 function toast(msg){
   const old = document.querySelector('.toast');
   if(old) old.remove();
   if(toastTimer) clearTimeout(toastTimer);
+
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
   document.body.appendChild(el);
-  toastTimer = setTimeout(()=> el.remove(), 2200);
+  toastTimer = setTimeout(()=> el.remove(), 2400);
 }
 
 /* ==================================================================
-   十一、管理模式
+   十二、管理模式
    ================================================================== */
 function enterAdmin(){
   document.body.classList.add('admin');
@@ -688,9 +1020,11 @@ function askPassword(){
     </div>
   `;
   document.body.appendChild(mask);
+
   const input = mask.querySelector('.pwd-input');
   const card  = mask.querySelector('.pwd-card');
   setTimeout(()=> input.focus(), 320);
+
   const check = ()=>{
     const code = Array.from(input.value).map(c=>c.charCodeAt(0)).join(',');
     if(code === PASS_CODE){
@@ -703,13 +1037,14 @@ function askPassword(){
       setTimeout(()=> card.classList.remove('shake'), 420);
     }
   };
+
   mask.querySelector('[data-act="cancel"]').onclick = ()=> mask.remove();
   mask.querySelector('[data-act="ok"]').onclick = check;
   input.addEventListener('keydown', e => { if(e.key === 'Enter') check(); });
 }
 
 /* ==================================================================
-   十二、事件绑定
+   十三、事件绑定
    ================================================================== */
 function bindEvents(){
   app.addEventListener('click', e=>{
@@ -719,10 +1054,13 @@ function bindEvents(){
       pickPhoto(up.dataset.key);
       return;
     }
+
     const box = e.target.closest('.photo-box');
     if(!box) return;
+
     const stage = box.dataset.stage;
     const petId = box.dataset.pet;
+
     if(stage === 'before'){
       const target = document.getElementById(petId + '-after');
       if(target) target.scrollIntoView({ behavior:'smooth', block:'start' });
@@ -734,6 +1072,7 @@ function bindEvents(){
   const startBtn = document.getElementById('startBtn');
   if(startBtn){
     startBtn.addEventListener('click', ()=>{
+      tryPlayMusic();
       const first = document.getElementById(PETS[0].id + '-before');
       if(first) first.scrollIntoView({ behavior:'smooth', block:'start' });
     });
@@ -753,25 +1092,29 @@ function bindEvents(){
   titleEl.addEventListener('contextmenu', e=> e.preventDefault());
 
   document.getElementById('exitAdmin').addEventListener('click', exitAdmin);
+
+  const changeMusicBtn = document.getElementById('changeMusicBtn');
+  if(changeMusicBtn){
+    changeMusicBtn.addEventListener('click', pickMusic);
+  }
 }
 
 /* ==================================================================
-   十三、初始化
+   十四、初始化
    ================================================================== */
 async function init(){
   try{
     buildAllPages();
     bindEvents();
     initHeartLogo();
+    initMusic();
+    initPhotoObserver();
 
-    /* 先渲染仓库照片，不依赖本地存储 */
-    applyAllPhotos();
-
-    /* 再异步读取本地换图，有则覆盖 */
+    /* 异步读取本地换图，有则覆盖仓库图 */
     Store.init().then(()=> Store.getAll()).then(data=>{
       if(data && Object.keys(data).length > 0){
         photos = data;
-        applyAllPhotos();
+        Object.keys(photos).forEach(key => applyLocalPhoto(key));
       }
     }).catch(()=>{});
   }catch(e){
